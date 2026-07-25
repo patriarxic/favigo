@@ -1,17 +1,78 @@
+<script setup lang="ts">
+import FileUpload from "./components/FileUpload.vue";
+import FaviconPreview from "./components/FaviconPreview.vue";
+import { useFaviconPreview } from "./composables/useFaviconPreview";
+import { useTheme } from "./composables/useTheme";
+
+const { isDark, toggleTheme } = useTheme();
+const {
+  selectedFile,
+  previewUrl,
+  fileMeta,
+  error,
+  setFile,
+  clearFile,
+} = useFaviconPreview();
+</script>
+
 <template>
   <main class="main">
+    <div class="app-actions">
+      <button
+        type="button"
+        class="action-btn"
+        :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+        :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+        @click="toggleTheme"
+      >
+        <svg
+          v-if="isDark"
+          class="action-icon"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4" fill="currentColor" />
+          <path
+            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          />
+        </svg>
+        <svg v-else class="action-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M21 14.5A8.5 8.5 0 0 1 9.5 3 7 7 0 1 0 21 14.5z"
+            fill="currentColor"
+          />
+        </svg>
+      </button>
+    </div>
+
     <section class="container">
       <header class="header">
-        <h1>Favigo - Test and preview your favicon</h1>
+        <h1>Favigo</h1>
         <p>
-          Add your favicon in PNG or ICO format and see how it looks before
-          using it—simple, fast, and hassle-free!
+          Drop a favicon and preview how it looks at common sizes — and in your
+          browser tab.
         </p>
       </header>
 
-      <FileUpload v-model="selectedFile" @clear="clearFile" />
+      <FileUpload
+        :model-value="selectedFile"
+        :file-name="fileMeta?.name ?? ''"
+        :error="error"
+        @update:model-value="setFile"
+        @clear="clearFile"
+      />
 
-      <p class="instructions">Only ICO and PNG file formats are acceptable.</p>
+      <FaviconPreview
+        :preview-url="previewUrl"
+        :file-name="fileMeta?.name ?? ''"
+        :file-size="fileMeta?.size ?? ''"
+      />
+
+      <p class="instructions">PNG, ICO, SVG, and WebP are accepted.</p>
 
       <div class="guide guide-horizontal guide-top"></div>
       <div class="guide guide-horizontal guide-bottom"></div>
@@ -21,84 +82,6 @@
   </main>
 </template>
 
-<script setup>
-import { ref, watch, onUnmounted } from "vue";
-import FileUpload from "./components/FileUpload.vue";
-
-const selectedFile = ref(null);
-let currentObjectURL = null;
-
-const formatFileSize = (bytes) => {
-  if (bytes < 1024) return bytes + " bytes";
-  else if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
-  else return (bytes / 1048576).toFixed(1) + " MB";
-};
-
-watch(selectedFile, (newFile) => {
-  if (newFile) {
-    const existingFaviconLinks = document.querySelectorAll(
-      'link[rel="icon"], link[rel="apple-touch-icon"], link[rel="shortcut icon"]'
-    );
-    existingFaviconLinks.forEach((link) => link.remove());
-
-    if (currentObjectURL) {
-      URL.revokeObjectURL(currentObjectURL);
-    }
-
-    currentObjectURL = URL.createObjectURL(newFile);
-
-    // Create new favicon link
-    const link = document.createElement("link");
-    link.rel = "icon";
-    link.href = currentObjectURL;
-    document.head.appendChild(link);
-  }
-});
-
-const clearFile = () => {
-  if (selectedFile.value && currentObjectURL) {
-    URL.revokeObjectURL(currentObjectURL);
-    currentObjectURL = null;
-
-    const uploadedFaviconLink = document.querySelector('link[rel="icon"]');
-    if (uploadedFaviconLink) {
-      uploadedFaviconLink.remove();
-    }
-
-    const originalFavicons = [
-      {
-        rel: "icon",
-        type: "image/png",
-        href: "/favicon-96x96.png",
-        sizes: "96x96",
-      },
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "shortcut icon", href: "/favicon.ico" },
-      {
-        rel: "apple-touch-icon",
-        sizes: "180x180",
-        href: "/apple-touch-icon.png",
-      },
-    ];
-
-    originalFavicons.forEach((faviconData) => {
-      const link = document.createElement("link");
-      Object.entries(faviconData).forEach(([attr, value]) => {
-        link.setAttribute(attr, value);
-      });
-      document.head.appendChild(link);
-    });
-  }
-  selectedFile.value = null;
-};
-
-onUnmounted(() => {
-  if (currentObjectURL) {
-    URL.revokeObjectURL(currentObjectURL);
-  }
-});
-</script>
-
 <style scoped>
 .main {
   display: flex;
@@ -106,38 +89,92 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
+  position: relative;
+  overflow-y: auto;
+}
+
+.app-actions {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.action-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: none;
+  border-radius: 50%;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-color);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.action-btn:hover {
+  background-color: var(--neutral-2);
+}
+
+.action-btn:focus-visible {
+  outline: 2px solid var(--red-1);
+  outline-offset: 2px;
+}
+
+.action-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  display: block;
 }
 
 .container {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   width: 100%;
   max-width: 600px;
+  margin: auto 0;
+  padding: 2rem;
+  gap: 1.5rem;
+  background: var(--surface);
 }
 
 .header {
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding: 2rem;
+  gap: 0.5rem;
 }
 
 .header h1 {
-  margin-bottom: 0.5rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.header p {
+  color: var(--neutral-6);
+  font-size: 0.95rem;
 }
 
 .instructions {
   width: 100%;
-  padding: 1rem 2rem;
   font-size: 0.8rem;
   color: var(--neutral-6);
 }
 
 .guide {
   position: absolute;
-  background: var(--neutral-2);
+  background: var(--border);
   pointer-events: none;
 }
 
