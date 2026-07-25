@@ -1,21 +1,74 @@
+<script setup lang="ts">
+import { ref } from "vue";
+
+defineProps<{
+  modelValue: File | null;
+  fileName: string;
+  error: string;
+}>();
+
+const emit = defineEmits<{
+  "update:modelValue": [file: File | null];
+  clear: [];
+}>();
+
+const fileInput = ref<HTMLInputElement | null>(null);
+const dragging = ref(false);
+
+function openPicker() {
+  fileInput.value?.click();
+}
+
+function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0] ?? null;
+  emit("update:modelValue", file);
+  if (input) input.value = "";
+}
+
+function onDrop(event: DragEvent) {
+  dragging.value = false;
+  const file = event.dataTransfer?.files?.[0] ?? null;
+  if (file) emit("update:modelValue", file);
+}
+
+function handleClear() {
+  emit("clear");
+  if (fileInput.value) fileInput.value.value = "";
+}
+</script>
+
 <template>
-  <div class="file-container">
+  <div
+    class="file-container"
+    :class="{ dragging }"
+    @dragenter.prevent="dragging = true"
+    @dragover.prevent="dragging = true"
+    @dragleave.prevent="dragging = false"
+    @drop.prevent="onDrop"
+  >
     <div class="file-upload">
       <input
         class="file-upload-input"
         type="text"
-        :value="selectedFileName"
-        placeholder="Click to add your favicon"
+        :value="fileName"
+        placeholder="Drop a favicon here, or click to browse"
         readonly
-        @click="$refs.fileInput.click()"
+        aria-label="Selected favicon file"
+        @click="openPicker"
+        @keydown.enter.prevent="openPicker"
+        @keydown.space.prevent="openPicker"
       />
 
       <button
-        class="button clear-button"
-        @click="handleClear"
         v-if="modelValue"
+        type="button"
+        class="button clear-button"
+        title="Clear favicon"
+        aria-label="Clear favicon"
+        @click="handleClear"
       >
-        <svg viewBox="0 0 24 24" width="512" height="512">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M16,8a1,1,0,0,0-1.414,0L12,10.586,9.414,8A1,1,0,0,0,8,9.414L10.586,12,8,14.586A1,1,0,0,0,9.414,16L12,13.414,14.586,16A1,1,0,0,0,16,14.586L13.414,12,16,9.414A1,1,0,0,0,16,8Z"
           />
@@ -25,53 +78,27 @@
         </svg>
       </button>
 
-      <button class="button upload-button" @click="$refs.fileInput.click()">
+      <button
+        type="button"
+        class="button upload-button"
+        aria-label="Add favicon"
+        @click="openPicker"
+      >
         Add Favicon
       </button>
 
       <input
         ref="fileInput"
         type="file"
-        accept=".ico,.png"
+        accept=".ico,.png,.svg,.webp,image/png,image/x-icon,image/svg+xml,image/webp"
         class="hidden-input"
-        @change="handleFileChange"
+        @change="onFileChange"
       />
     </div>
+
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
   </div>
 </template>
-
-<script setup>
-import { computed, ref } from "vue";
-
-const fileInput = ref(null);
-const props = defineProps({
-  modelValue: {
-    type: File,
-    default: null,
-  },
-});
-
-const emit = defineEmits(["update:modelValue", "clear"]);
-
-const selectedFileName = computed(() =>
-  props.modelValue ? props.modelValue.name : ""
-);
-
-const handleFileChange = (event) => {
-  const file = event.target.files[0];
-  if (file) {
-    emit("update:modelValue", file);
-    fileInput.value.value = "";
-  }
-};
-
-const handleClear = () => {
-  emit("clear");
-  if (fileInput.value) {
-    fileInput.value.value = "";
-  }
-};
-</script>
 
 <style scoped>
 .file-container {
@@ -85,27 +112,32 @@ const handleClear = () => {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 0.25rem;
-  padding-top: 1rem;
-  padding-bottom: 1rem;
-  padding-right: 2rem;
-  border: 1px solid var(--neutral-2);
+  gap: 0.35rem;
+  padding: 0.35rem;
+  border-radius: 0.35rem;
+  background: var(--page-bg);
+  transition: box-shadow 0.2s ease;
+}
+
+.dragging .file-upload {
+  box-shadow: 0 0 0 0.125rem color-mix(in srgb, var(--red-1) 35%, transparent);
 }
 
 .file-upload-input {
-  height: 100%;
-  padding-left: 2rem;
-  font-size: 1rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  font-size: 0.95rem;
   flex-grow: 1;
+  min-width: 0;
   cursor: pointer;
-}
-
-.file-upload-input:focus {
-  outline: none;
+  color: var(--text-color);
+  background: transparent;
+  border: none;
+  border-radius: 0.25rem;
 }
 
 .file-upload-input::placeholder {
-  color: var(--neutral-5);
+  color: var(--placeholder-color);
 }
 
 .hidden-input {
@@ -116,50 +148,50 @@ const handleClear = () => {
   display: flex;
   align-items: center;
   cursor: pointer;
-  border-radius: 0.2rem;
+  border: none;
+  border-radius: 0.25rem;
   padding: 0.5rem;
   margin: 0;
-  transition: all 0.2s ease-in-out;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .button svg {
   width: 1rem;
   height: 1rem;
-  transition: all 0.2s ease-in-out;
-}
-
-.button:hover {
-  outline: none;
-  box-shadow: 0 0 0 0.125rem rgba(255, 0, 0, 0.2);
-}
-
-.button:active {
-  box-shadow: none;
+  fill: currentColor;
 }
 
 .upload-button {
+  height: 2.25rem;
   background-color: var(--red-1);
-  border: 1px solid transparent;
-  color: var(--neutral-1);
+  color: #f2f2f2;
   font-weight: 700;
   font-size: 0.825rem;
+  padding: 0 0.75rem;
+  white-space: nowrap;
 }
 
 .upload-button:hover {
-  background-color: var(--neutral-8);
-  border-color: var(--red-1);
+  background-color: color-mix(in srgb, var(--red-1) 82%, var(--neutral-10));
+  color: #f2f2f2;
 }
 
 .clear-button {
-  background-color: var(--neutral-1);
-  border: 1px solid var(--neutral-2);
-}
-
-.clear-button:hover svg {
-  fill: var(--red-1);
+  width: 2.25rem;
+  height: 2.25rem;
+  justify-content: center;
+  background-color: transparent;
+  color: var(--text-color);
 }
 
 .clear-button:hover {
-  border-color: var(--red-1);
+  background-color: var(--neutral-2);
+}
+
+.error {
+  font-size: 0.8rem;
+  color: var(--red-1);
 }
 </style>
