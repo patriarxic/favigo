@@ -1,47 +1,57 @@
 <script setup lang="ts">
-import { PREVIEW_SIZES } from "../composables/useFaviconPreview";
+import type { PreviewSet } from "../composables/useFaviconPack";
 
 defineProps<{
-  previewUrl: string | null;
+  previews: PreviewSet | null;
   fileName: string;
   fileSize: string;
 }>();
 </script>
 
 <template>
-  <section v-if="previewUrl" class="preview" aria-label="Favicon preview">
-    <div class="tab-mock" aria-hidden="true">
-      <div class="tab">
-        <img :src="previewUrl" alt="" width="16" height="16" />
-        <span class="tab-title">{{ fileName || "Your site" }}</span>
+  <div v-if="previews" class="preview" aria-label="Favicon preview">
+    <div class="mocks">
+      <div class="mock">
+        <span class="mock-label">Light theme</span>
+        <div class="tab-mock light">
+          <div class="tab">
+            <img :src="previews.tab" alt="" width="16" height="16" />
+            <span class="tab-title">{{ fileName || "Your site" }}</span>
+            <span class="tab-close">×</span>
+          </div>
+          <div class="tab-plus">+</div>
+        </div>
       </div>
-      <div class="tab-bar"></div>
+
+      <div class="mock">
+        <span class="mock-label">Dark theme</span>
+        <div class="tab-mock dark">
+          <div class="tab">
+            <img :src="previews.tab" alt="" width="16" height="16" />
+            <span class="tab-title">{{ fileName || "Your site" }}</span>
+            <span class="tab-close">×</span>
+          </div>
+          <div class="tab-plus">+</div>
+        </div>
+      </div>
     </div>
 
     <ul class="sizes">
-      <li v-for="size in PREVIEW_SIZES" :key="size" class="size-item">
+      <li v-for="item in previews.sizes" :key="item.size" class="size-item">
         <div class="size-frame light">
-          <img
-            :src="previewUrl"
-            :alt="`${size}px on light`"
-            :width="size"
-            :height="size"
-          />
+          <img :src="item.url" :alt="`${item.size}px on light`" />
         </div>
         <div class="size-frame dark">
-          <img
-            :src="previewUrl"
-            :alt="`${size}px on dark`"
-            :width="size"
-            :height="size"
-          />
+          <img :src="item.url" :alt="`${item.size}px on dark`" />
         </div>
-        <span class="size-label">{{ size }}×{{ size }}</span>
+        <span class="size-label">{{ item.size }}×{{ item.size }}</span>
       </li>
     </ul>
+  </div>
 
-    <p class="meta">{{ fileName }} · {{ fileSize }}</p>
-  </section>
+  <p v-else class="empty">
+    Upload a logo to see it in a browser tab and at the usual sizes.
+  </p>
 </template>
 
 <style scoped>
@@ -52,26 +62,65 @@ defineProps<{
   width: 100%;
 }
 
+.mocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.mock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.mock-label,
+.size-label {
+  font-size: 0.7rem;
+  color: var(--neutral-6);
+}
+
 .tab-mock {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  padding: 0.4rem 0.5rem 0;
   border: 1px solid var(--border);
-  border-radius: 0.5rem 0.5rem 0 0;
-  background: var(--surface);
-  overflow: hidden;
+  border-radius: 0.4rem;
+  width: 17rem;
+  max-width: 100%;
+}
+
+/* Fixed contrast fixtures — deliberately theme-independent */
+.tab-mock.light {
+  background: #ffffff;
+  border-color: #cccccc;
+}
+
+.tab-mock.dark {
+  background: #1a1a1a;
+  border-color: #333333;
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  max-width: 14rem;
-  margin: 0.5rem 0.5rem 0;
-  padding: 0.4rem 0.75rem;
-  border: 1px solid var(--border);
-  border-bottom: none;
-  border-radius: 0.25rem 0.25rem 0 0;
-  background: var(--page-bg);
-  font-size: 0.75rem;
-  color: var(--text-color);
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.35rem 0.35rem 0 0;
+  font-size: 0.72rem;
+}
+
+.tab-mock.light .tab {
+  background: #f2f2f2;
+  color: #333333;
+}
+
+.tab-mock.dark .tab {
+  background: #333333;
+  color: #e6e6e6;
 }
 
 .tab img {
@@ -86,10 +135,19 @@ defineProps<{
   white-space: nowrap;
 }
 
-.tab-bar {
-  height: 0.35rem;
-  border-top: 1px solid var(--border);
-  background: var(--page-bg);
+.tab-close {
+  opacity: 0.6;
+  font-size: 0.8rem;
+}
+
+.tab-plus {
+  padding-bottom: 0.35rem;
+  font-size: 0.85rem;
+  opacity: 0.55;
+}
+
+.tab-mock.dark .tab-plus {
+  color: #e6e6e6;
 }
 
 .sizes {
@@ -110,19 +168,20 @@ defineProps<{
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 4.5rem;
-  height: 4.5rem;
+  width: 4.25rem;
+  height: 4.25rem;
   border: 1px solid var(--border);
   border-radius: 0.25rem;
 }
 
-/* Fixed contrast fixtures (theme-independent) — light surface / neutral-9 */
 .size-frame.light {
   background: #ffffff;
+  border-color: #cccccc;
 }
 
 .size-frame.dark {
   background: #1a1a1a;
+  border-color: #333333;
 }
 
 .size-frame img {
@@ -130,13 +189,8 @@ defineProps<{
   image-rendering: pixelated;
 }
 
-.size-label {
-  font-size: 0.7rem;
-  color: var(--neutral-6);
-}
-
-.meta {
-  font-size: 0.75rem;
+.empty {
+  font-size: 0.85rem;
   color: var(--neutral-6);
 }
 </style>

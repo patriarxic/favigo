@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { acceptedAcceptAttribute } from "../lib/decode";
 
-defineProps<{
+const props = defineProps<{
   modelValue: File | null;
   fileName: string;
   error: string;
+  accept?: string;
 }>();
+
+const acceptAttribute = computed(() => props.accept ?? acceptedAcceptAttribute());
 
 const emit = defineEmits<{
   "update:modelValue": [file: File | null];
@@ -52,9 +56,9 @@ function handleClear() {
         class="file-upload-input"
         type="text"
         :value="fileName"
-        placeholder="Drop a favicon here, or click to browse"
+        placeholder="Drop your logo here, or click to browse"
         readonly
-        aria-label="Selected favicon file"
+        aria-label="Selected logo file"
         @click="openPicker"
         @keydown.enter.prevent="openPicker"
         @keydown.space.prevent="openPicker"
@@ -64,8 +68,8 @@ function handleClear() {
         v-if="modelValue"
         type="button"
         class="button clear-button"
-        title="Clear favicon"
-        aria-label="Clear favicon"
+        title="Clear logo"
+        aria-label="Clear logo"
         @click="handleClear"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -81,16 +85,16 @@ function handleClear() {
       <button
         type="button"
         class="button upload-button"
-        aria-label="Add favicon"
+        aria-label="Add logo"
         @click="openPicker"
       >
-        Add Favicon
+        {{ modelValue ? "Change logo" : "Add logo" }}
       </button>
 
       <input
         ref="fileInput"
         type="file"
-        accept=".ico,.png,.svg,.webp,image/png,image/x-icon,image/svg+xml,image/webp"
+        :accept="acceptAttribute"
         class="hidden-input"
         @change="onFileChange"
       />
