@@ -1,22 +1,39 @@
 <script setup lang="ts">
 import FileUpload from "./components/FileUpload.vue";
 import FaviconPreview from "./components/FaviconPreview.vue";
+import PlatformPreviews from "./components/PlatformPreviews.vue";
+import OptionsPanel from "./components/OptionsPanel.vue";
+import DownloadCard from "./components/DownloadCard.vue";
+import SnippetTabs from "./components/SnippetTabs.vue";
 import { useFaviconPreview } from "./composables/useFaviconPreview";
+import { useFaviconPack } from "./composables/useFaviconPack";
 import { useTheme } from "./composables/useTheme";
 
 const { isDark, toggleTheme } = useTheme();
+const { selectedFile, source, decoding, fileMeta, error, setFile, clearFile } =
+  useFaviconPreview();
+
 const {
-  selectedFile,
-  previewUrl,
-  fileMeta,
-  error,
-  setFile,
-  clearFile,
-} = useFaviconPreview();
+  options,
+  extras,
+  files,
+  zipLabel,
+  zipName,
+  generating,
+  packError,
+  lastGenerated,
+  previews,
+  snippets,
+  totalLabel,
+  resetOptions,
+  markNameEdited,
+  downloadZip,
+  downloadFile,
+} = useFaviconPack(source, () => fileMeta.value?.suggestion ?? "");
 </script>
 
 <template>
-  <main class="main">
+  <main class="page">
     <div class="app-actions">
       <button
         type="button"
@@ -49,12 +66,13 @@ const {
       </button>
     </div>
 
-    <section class="container">
+    <div class="container">
       <header class="header">
         <h1>Favigo</h1>
         <p>
-          Drop a favicon and preview how it looks at common sizes — and in your
-          browser tab.
+          Drop a logo and take a full favicon pack with you: every PNG size,
+          an ICO, an SVG, the Apple touch icon, a web app manifest and the
+          markup to paste.
         </p>
       </header>
 
@@ -66,31 +84,97 @@ const {
         @clear="clearFile"
       />
 
-      <FaviconPreview
-        :preview-url="previewUrl"
-        :file-name="fileMeta?.name ?? ''"
-        :file-size="fileMeta?.size ?? ''"
-      />
+      <p class="instructions">
+        PNG, JPG, WebP, GIF, SVG and ICO up to 12 MB. Everything is generated in
+        this tab — your logo is never uploaded anywhere.
+      </p>
 
-      <p class="instructions">PNG, ICO, SVG, and WebP are accepted.</p>
+      <p v-if="decoding" class="status">Reading your logo…</p>
+
+      <section v-if="source" class="card">
+        <div class="card-head">
+          <h2 class="card-title">Preview</h2>
+          <span class="card-sub">Drawn from the files in the pack</span>
+        </div>
+        <FaviconPreview
+          :previews="previews"
+          :file-name="fileMeta?.suggestion ?? ''"
+          :file-size="fileMeta?.size ?? ''"
+        />
+        <PlatformPreviews
+          v-if="previews"
+          :previews="previews"
+          :app-name="options.name"
+        />
+        <p v-else class="instructions">
+          This browser could not draw the file into a canvas — try uploading a
+          PNG version of the logo.
+        </p>
+      </section>
+
+      <section v-if="source" class="card">
+        <div class="card-head">
+          <h2 class="card-title">Customise</h2>
+          <span class="card-sub">Changes rebuild the pack instantly</span>
+        </div>
+        <OptionsPanel
+          :options="options"
+          :extras="extras"
+          @reset="resetOptions()"
+          @name-edited="markNameEdited"
+        />
+      </section>
+
+      <section v-if="source" class="card">
+        <div class="card-head">
+          <h2 class="card-title">Download</h2>
+          <span class="card-sub">Unzip into the root of your site</span>
+        </div>
+        <DownloadCard
+          :files="files"
+          :generating="generating"
+          :error="packError"
+          :zip-label="zipLabel"
+          :zip-name="zipName"
+          :total-label="totalLabel"
+          :last-generated="lastGenerated"
+          @download-zip="downloadZip"
+          @download-file="downloadFile"
+        />
+      </section>
+
+      <section v-if="source" class="card">
+        <div class="card-head">
+          <h2 class="card-title">Add it to your site</h2>
+          <span class="card-sub">Pick your framework, copy the lines</span>
+        </div>
+        <SnippetTabs :tabs="snippets" />
+      </section>
+
+      <footer v-if="source" class="footer">
+        File names and the manifest follow the
+        <a href="https://realfavicongenerator.net" target="_blank" rel="noreferrer"
+          >realfavicongenerator</a
+        >
+        conventions, so existing guides apply as they are.
+      </footer>
 
       <div class="guide guide-horizontal guide-top"></div>
       <div class="guide guide-horizontal guide-bottom"></div>
       <div class="guide guide-vertical guide-left"></div>
       <div class="guide guide-vertical guide-right"></div>
-    </section>
+    </div>
   </main>
 </template>
 
 <style scoped>
-.main {
+.page {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 100%;
-  position: relative;
-  overflow-y: auto;
+  width: 100%;
+  min-height: 100vh;
+  padding: 2rem 1rem;
 }
 
 .app-actions {
@@ -142,10 +226,10 @@ const {
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  max-width: 600px;
+  max-width: 760px;
   margin: auto 0;
   padding: 2rem;
-  gap: 1.5rem;
+  gap: 1.25rem;
   background: var(--surface);
 }
 
@@ -164,12 +248,27 @@ const {
 .header p {
   color: var(--neutral-6);
   font-size: 0.95rem;
+  max-width: 46rem;
 }
 
-.instructions {
+.instructions,
+.status {
   width: 100%;
   font-size: 0.8rem;
   color: var(--neutral-6);
+}
+
+.status {
+  color: var(--red-1);
+}
+
+.footer {
+  font-size: 0.75rem;
+  color: var(--neutral-6);
+}
+
+.footer a {
+  color: var(--red-1);
 }
 
 .guide {
