@@ -20,7 +20,7 @@ export function encodeIco(entries: IcoEntry[]): Blob {
   dir.setUint16(2, 1, true); // type: icon
   dir.setUint16(4, entries.length, true);
 
-  const parts: Uint8Array[] = [];
+  const parts: Uint8Array<ArrayBuffer>[] = [];
   let offset = directorySize;
 
   entries.forEach((entry, index) => {
@@ -41,7 +41,7 @@ export function encodeIco(entries: IcoEntry[]): Blob {
   return new Blob([directory, ...parts], { type: "image/x-icon" });
 }
 
-function encodeBmpEntry(entry: IcoEntry): Uint8Array {
+function encodeBmpEntry(entry: IcoEntry): Uint8Array<ArrayBuffer> {
   const size = entry.size;
   const rgba = entry.rgba;
   const xorStride = size * 4;
